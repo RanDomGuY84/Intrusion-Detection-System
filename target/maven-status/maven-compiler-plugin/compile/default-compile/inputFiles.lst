@@ -1,0 +1,8 @@
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/model/NetworkPacket.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/detector/PacketAnalyzer.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/service/TrafficMonitor.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/api/IDSHttpServer.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/database/DatabaseManager.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/service/AlertService.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/NetworkIDSApp.java
+/home/randomguy/Documents/NetworkIDS-Project/NetworkIDS/src/main/java/com/ids/model/Alert.java

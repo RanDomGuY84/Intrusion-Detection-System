@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NIDS — Network Intrusion Detection System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+  /* ── CSS Variables ─────────────────────────────────────────────────── */
+  :root {
+    --bg:         #030810;
+    --bg2:        #040d1a;
+    --bg3:        #071427;
+    --panel:      #060f1f;
+    --panel2:     #0a1828;
+    --border:     #0d2545;
+    --border2:    #122e55;
+    --accent:     #00d4ff;
+    --accent2:    #0088bb;
+    --accent3:    #00ffc8;
+    --red:        #ff2d55;
+    --red2:       #cc1133;
+    --orange:     #ff8c00;
+    --yellow:     #ffd700;
+    --green:      #00ff88;
+    --green2:     #00bb55;
+    --purple:     #8b5cf6;
+    --text:       #c8e0f4;
+    --text2:      #7aa3c8;
+    --text3:      #4a7090;
+    --grid:       rgba(0,212,255,0.04);
+    --glow:       0 0 20px rgba(0,212,255,0.3);
+    --glow-red:   0 0 20px rgba(255,45,85,0.4);
+    --glow-green: 0 0 20px rgba(0,255,136,0.3);
+  }
+
+  /* ── Reset & Base ──────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; scroll-behavior: smooth; }
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* ── Animated grid background ─────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridShift 20s linear infinite;
+    pointer-events: none;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,100,200,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  @keyframes gridShift { from { background-position: 0 0, 0 0; } to { background-position: 40px 40px, 40px 40px; } }
+
+  /* ── Layout ────────────────────────────────────────────────────────── */
+  #app { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Header ────────────────────────────────────────────────────────── */
+  header {
+    background: linear-gradient(to bottom, rgba(3,8,16,0.98), rgba(6,15,31,0.95));
+    border-bottom: 1px solid var(--border2);
+    padding: 0 24px;
+    height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.8), 0 1px 0 rgba(0,212,255,0.15);
+  }
+  .header-brand {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .brand-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent);
+    font-size: 18px;
+    box-shadow: var(--glow), inset 0 0 10px rgba(0,212,255,0.1);
+    animation: iconPulse 3s ease-in-out infinite;
+  }
+  @keyframes iconPulse { 0%,100%{box-shadow: var(--glow), inset 0 0 10px rgba(0,212,255,0.1)} 50%{box-shadow: 0 0 30px rgba(0,212,255,0.6), inset 0 0 15px rgba(0,212,255,0.2)} }
+  .brand-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.2rem; font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-shadow: 0 0 15px rgba(0,212,255,0.5);
+  }
+  .brand-sub { font-size: 0.7rem; color: var(--text3); letter-spacing: 2px; text-transform: uppercase; }
+
+  .header-status { display: flex; align-items: center; gap: 20px; }
+  .status-badge {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text2);
+    padding: 6px 12px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    background: rgba(0,212,255,0.04);
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+  .dot-green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot-red   { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .header-time { font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; color: var(--accent); }
+
+  /* ── Navigation Tabs ───────────────────────────────────────────────── */
+  nav {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex; gap: 0; overflow-x: auto;
+    padding: 0 24px;
+  }
+  nav::-webkit-scrollbar { height: 2px; }
+  nav::-webkit-scrollbar-track { background: var(--bg); }
+  nav::-webkit-scrollbar-thumb { background: var(--accent2); }
+  .nav-tab {
+    display: flex; align-items: center; gap: 8px;
+    padding: 14px 20px;
+    font-size: 0.8rem; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .nav-tab:hover { color: var(--accent); background: rgba(0,212,255,0.04); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(0,212,255,0.06); }
+  .nav-badge {
+    background: var(--red); color: #fff;
+    border-radius: 10px; padding: 1px 6px;
+    font-size: 0.65rem; font-weight: 700;
+    min-width: 18px; text-align: center;
+  }
+  .nav-badge.orange { background: var(--orange); }
+
+  /* ── Main content ──────────────────────────────────────────────────── */
+  main { flex: 1; padding: 20px 24px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Stat Cards Row ────────────────────────────────────────────────── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.3s, transform 0.2s;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--gradient, linear-gradient(90deg, var(--accent), var(--accent2)));
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .stat-label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+  .stat-value { font-family: 'Orbitron', monospace; font-size: 1.8rem; font-weight: 700; line-height: 1; }
+  .stat-sub   { font-size: 0.7rem; color: var(--text3); margin-top: 4px; }
+  .stat-card.critical { --gradient: linear-gradient(90deg, var(--red), var(--red2)); }
+  .stat-card.critical .stat-value { color: var(--red); text-shadow: 0 0 15px rgba(255,45,85,0.5); }
+  .stat-card.high     { --gradient: linear-gradient(90deg, var(--orange), #cc6600); }
+  .stat-card.high     .stat-value { color: var(--orange); }
+  .stat-card.medium   { --gradient: linear-gradient(90deg, var(--yellow), #ccaa00); }
+  .stat-card.medium   .stat-value { color: var(--yellow); }
+  .stat-card.low      { --gradient: linear-gradient(90deg, var(--green), var(--green2)); }
+  .stat-card.low      .stat-value { color: var(--green); }
+  .stat-card.packets  { --gradient: linear-gradient(90deg, var(--accent), #0066aa); }
+  .stat-card.packets  .stat-value { color: var(--accent); }
+  .stat-card.conn     { --gradient: linear-gradient(90deg, var(--purple), #6633aa); }
+  .stat-card.conn     .stat-value { color: var(--purple); }
+
+  /* ── Panel ─────────────────────────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel2);
+  }
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: var(--accent);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title svg { opacity: 0.8; }
+  .panel-body { padding: 16px 18px; }
+
+  /* ── Two-col layout ────────────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three-col { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+  @media(max-width:900px) { .two-col,.three-col { grid-template-columns: 1fr; } }
+
+  /* ── Alert Table ───────────────────────────────────────────────────── */
+  .filter-bar {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.2);
+  }
+  select, input[type=text] {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    padding: 7px 12px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  .btn {
+    padding: 7px 14px;
+    border-radius: 4px;
+    border: 1px solid;
+    cursor: pointer;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: rgba(0,212,255,0.1); border-color: var(--accent); color: var(--accent); }
+  .btn-primary:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow); }
+  .btn-danger  { background: rgba(255,45,85,0.1); border-color: var(--red); color: var(--red); }
+  .btn-danger:hover { background: rgba(255,45,85,0.2); }
+  .btn-success { background: rgba(0,255,136,0.1); border-color: var(--green); color: var(--green); }
+  .btn-success:hover { background: rgba(0,255,136,0.2); }
+  .btn-sm { padding: 3px 8px; font-size: 0.7rem; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  thead th {
+    text-align: left; padding: 10px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.3);
+    white-space: nowrap;
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(13,37,69,0.6);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: rgba(0,212,255,0.04); }
+  tbody td { padding: 10px 14px; vertical-align: middle; }
+
+  /* ── Severity badges ───────────────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 4px;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+    white-space: nowrap;
+  }
+  .badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; }
+  .badge-critical { background: rgba(255,45,85,0.15);  color: var(--red);    border: 1px solid rgba(255,45,85,0.4); }
+  .badge-critical::before { background: var(--red); box-shadow: 0 0 4px var(--red); }
+  .badge-high     { background: rgba(255,140,0,0.15);  color: var(--orange); border: 1px solid rgba(255,140,0,0.4); }
+  .badge-high::before { background: var(--orange); }
+  .badge-medium   { background: rgba(255,215,0,0.12);  color: var(--yellow); border: 1px solid rgba(255,215,0,0.3); }
+  .badge-medium::before { background: var(--yellow); }
+  .badge-low      { background: rgba(0,255,136,0.1);   color: var(--green);  border: 1px solid rgba(0,255,136,0.3); }
+  .badge-low::before { background: var(--green); }
+  .badge-active   { background: rgba(255,45,85,0.1);   color: var(--red);    border: 1px solid rgba(255,45,85,0.3); }
+  .badge-acknowledged { background: rgba(255,215,0,0.1); color: var(--yellow); border: 1px solid rgba(255,215,0,0.3); }
+  .badge-resolved { background: rgba(0,255,136,0.08);  color: var(--green);  border: 1px solid rgba(0,255,136,0.25); }
+
+  /* ── IP chip ───────────────────────────────────────────────────────── */
+  .ip-chip {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    background: rgba(0,212,255,0.07);
+    padding: 2px 7px; border-radius: 3px;
+    border: 1px solid rgba(0,212,255,0.2);
+  }
+  .ip-chip.attacker { color: var(--red); background: rgba(255,45,85,0.07); border-color: rgba(255,45,85,0.2); }
+
+  /* ── Risk meter ────────────────────────────────────────────────────── */
+  .risk-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .risk-bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 50px; }
+  .risk-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .risk-num { font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; min-width: 28px; text-align: right; }
+
+  /* ── Live Threat Feed ──────────────────────────────────────────────── */
+  #threatFeed {
+    height: 280px; overflow-y: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem; line-height: 1.8;
+  }
+  #threatFeed::-webkit-scrollbar { width: 4px; }
+  #threatFeed::-webkit-scrollbar-track { background: var(--bg); }
+  #threatFeed::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .feed-entry { padding: 4px 0; border-bottom: 1px solid rgba(13,37,69,0.4); animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+  .feed-time { color: var(--text3); margin-right: 8px; }
+  .feed-critical { color: var(--red); }
+  .feed-high     { color: var(--orange); }
+  .feed-medium   { color: var(--yellow); }
+  .feed-low      { color: var(--green); }
+
+  /* ── Top Attackers ─────────────────────────────────────────────────── */
+  .attacker-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .attacker-rank { font-family: 'Orbitron', monospace; font-size: 0.75rem; color: var(--text3); min-width: 20px; }
+  .attacker-bar  { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .attacker-fill { height: 100%; background: linear-gradient(90deg, var(--red), var(--orange)); border-radius: 2px; }
+  .attacker-count { font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; color: var(--text2); }
+
+  /* ── Mini chart (SVG sparkline) ────────────────────────────────────── */
+  .sparkline-wrap { padding: 8px 0; }
+
+  /* ── Rules table ───────────────────────────────────────────────────── */
+  .rule-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .rule-toggle { width: 36px; height: 18px; background: var(--border2); border-radius: 9px; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  .rule-toggle.on { background: var(--green2); }
+  .rule-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left 0.2s; }
+  .rule-toggle.on::after { left: 20px; }
+  .rule-name { flex: 1; font-size: 0.85rem; color: var(--text); }
+  .rule-hits { font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; color: var(--text3); min-width: 50px; text-align: right; }
+
+  /* ── Blocked IP list ───────────────────────────────────────────────── */
+  .blocked-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .blocked-auto { background: rgba(255,45,85,0.1); color: var(--red); border: 1px solid rgba(255,45,85,0.3); border-radius: 3px; padding: 1px 6px; font-size: 0.65rem; font-weight: 700; letter-spacing: 1px; }
+
+  /* ── Traffic graph ─────────────────────────────────────────────────── */
+  #trafficChart { width: 100%; height: 120px; }
+
+  /* ── Gauge ─────────────────────────────────────────────────────────── */
+  .gauge-wrap { display: flex; align-items: center; justify-content: center; padding: 12px 0; }
+
+  /* ── Scrollbar ─────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar       { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── Animate in ────────────────────────────────────────────────────── */
+  .anim-in { animation: slideIn 0.4s cubic-bezier(.2,.8,.4,1) both; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ── Scanning line ─────────────────────────────────────────────────── */
+  .scan-line {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.4;
+    animation: scanDown 8s linear infinite;
+    pointer-events: none; z-index: 999;
+  }
+  @keyframes scanDown { from{top:0;opacity:0.4} 50%{opacity:0.6} to{top:100%;opacity:0} }
+
+  /* ── Threat score gauge ────────────────────────────────────────────── */
+  .threat-level {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 16px;
+  }
+  .threat-ring {
+    position: relative; width: 120px; height: 60px; overflow: hidden;
+  }
+  .threat-label { font-family: 'Orbitron', monospace; font-size: 0.65rem; color: var(--text3); letter-spacing: 2px; }
+  .threat-score { font-family: 'Orbitron', monospace; font-size: 2rem; font-weight: 900; }
+
+  /* ── Empty state ───────────────────────────────────────────────────── */
+  .empty { text-align: center; padding: 40px; color: var(--text3); font-size: 0.85rem; }
+
+  /* ── Tooltip ───────────────────────────────────────────────────────── */
+  [title] { cursor: help; }
+</style>
+</head>
+<body>
+<div class="scan-line"></div>
+<div id="app">
+
+  <!-- ── Header ─────────────────────────────────────────────────────── -->
+  <header>
+    <div class="header-brand">
+      <div class="brand-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">N·I·D·S</div>
+        <div class="brand-sub">Network Intrusion Detection System</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-badge">
+        <div class="dot dot-green"></div>
+        <span id="monitorStatus">MONITORING</span>
+      </div>
+      <div class="status-badge" title="Packets per second">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span id="ppsDisplay">0 pps</span>
+      </div>
+      <div class="header-time" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- ── Navigation ─────────────────────────────────────────────────── -->
+  <nav>
+    <div class="nav-tab active" data-tab="dashboard">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-tab" data-tab="alerts">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Alerts <span class="nav-badge" id="alertsBadge">0</span>
+    </div>
+    <div class="nav-tab" data-tab="threats">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Threat Intel
+    </div>
+    <div class="nav-tab" data-tab="rules">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      Detection Rules
+    </div>
+    <div class="nav-tab" data-tab="blocked">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+      Blocked IPs <span class="nav-badge orange" id="blockedBadge">0</span>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ────────────────────────────────────────────────── -->
+  <main>
+
+    <!-- ======== DASHBOARD TAB ======================================== -->
+    <div class="tab-content active" id="tab-dashboard">
+
+      <!-- Stat cards -->
+      <div class="stats-row anim-in">
+        <div class="stat-card critical">
+          <div class="stat-label">Critical Threats</div>
+          <div class="stat-value" id="statCritical">0</div>
+          <div class="stat-sub">Active alerts</div>
+        </div>
+        <div class="stat-card high">
+          <div class="stat-label">High Severity</div>
+          <div class="stat-value" id="statHigh">0</div>
+          <div class="stat-sub">Active alerts</div>
+        </div>
+        <div class="stat-card medium">
+          <div class="stat-label">Medium</div>
+          <div class="stat-value" id="statMedium">0</div>
+          <div class="stat-sub">Active alerts</div>
+        </div>
+        <div class="stat-card low">
+          <div class="stat-label">Low</div>
+          <div class="stat-value" id="statLow">0</div>
+          <div class="stat-sub">Active alerts</div>
+        </div>
+        <div class="stat-card packets">
+          <div class="stat-label">Packets Captured</div>
+          <div class="stat-value" id="statPackets">0</div>
+          <div class="stat-sub">Total since start</div>
+        </div>
+        <div class="stat-card conn">
+          <div class="stat-label">Active Conns</div>
+          <div class="stat-value" id="statConns">0</div>
+          <div class="stat-sub">Live connections</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Live Threat Feed -->
+        <div class="panel anim-in">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Live Threat Feed
+            </div>
+            <div class="status-badge"><div class="dot dot-green"></div> LIVE</div>
+          </div>
+          <div class="panel-body" style="padding:10px 14px">
+            <div id="threatFeed"></div>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div>
+          <!-- Threat Level Meter -->
+          <div class="panel anim-in" style="margin-bottom:16px">
+            <div class="panel-header">
+              <div class="panel-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Overall Threat Level
+              </div>
+            </div>
+            <div class="panel-body" style="text-align:center;padding:20px">
+              <svg id="threatGauge" viewBox="0 0 200 110" style="width:100%;max-width:220px">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%"   stop-color="#00ff88"/>
+                    <stop offset="40%"  stop-color="#ffd700"/>
+                    <stop offset="70%"  stop-color="#ff8c00"/>
+                    <stop offset="100%" stop-color="#ff2d55"/>
+                  </linearGradient>
+                </defs>
+                <!-- Background arc -->
+                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#122e55" stroke-width="16" stroke-linecap="round"/>
+                <!-- Filled arc -->
+                <path id="gaugeFill" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="16" stroke-linecap="round"
+                      stroke-dasharray="251" stroke-dashoffset="251" style="transition:stroke-dashoffset 1s ease"/>
+                <!-- Needle -->
+                <line id="gaugeNeedle" x1="100" y1="100" x2="100" y2="28" stroke="#c8e0f4" stroke-width="2" stroke-linecap="round"
+                      style="transform-origin:100px 100px; transition:transform 1s ease"/>
+                <circle cx="100" cy="100" r="5" fill="#c8e0f4"/>
+                <!-- Labels -->
+                <text x="18"  y="115" fill="#00ff88" font-size="9" font-family="monospace">LOW</text>
+                <text x="85"  y="20"  fill="#ffd700" font-size="9" font-family="monospace">MED</text>
+                <text x="165" y="115" fill="#ff2d55" font-size="9" font-family="monospace" text-anchor="end">CRIT</text>
+              </svg>
+              <div style="font-family:'Orbitron',monospace;font-size:2rem;font-weight:900;color:var(--red);text-shadow:0 0 20px rgba(255,45,85,0.5)" id="threatScoreVal">0</div>
+              <div style="font-size:0.7rem;letter-spacing:3px;color:var(--text3);margin-top:4px" id="threatLevelLabel">ANALYZING...</div>
+            </div>
+          </div>
+
+          <!-- Traffic protocol split -->
+          <div class="panel anim-in">
+            <div class="panel-header">
+              <div class="panel-title">Protocol Distribution</div>
+            </div>
+            <div class="panel-body">
+              <div id="protoDist"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Attackers + Attack Types -->
+      <div class="two-col">
+        <div class="panel anim-in">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              Top Attackers
+            </div>
+          </div>
+          <div class="panel-body" id="topAttackers">
+            <div class="empty">Loading...</div>
+          </div>
+        </div>
+
+        <div class="panel anim-in">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              Attack Type Breakdown
+            </div>
+          </div>
+          <div class="panel-body" id="attackTypes">
+            <div class="empty">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== ALERTS TAB =========================================== -->
+    <div class="tab-content" id="tab-alerts">
+      <div class="panel anim-in">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            Security Alerts
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-success btn-sm" onclick="refreshAlerts()">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <select id="filterSeverity" onchange="refreshAlerts()">
+            <option value="">All Severities</option>
+            <option value="CRITICAL">Critical</option>
+            <option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="LOW">Low</option>
+          </select>
+          <select id="filterStatus" onchange="refreshAlerts()">
+            <option value="">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="ACKNOWLEDGED">Acknowledged</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+          <select id="filterLimit">
+            <option value="50">50 rows</option>
+            <option value="100" selected>100 rows</option>
+            <option value="200">200 rows</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Source IP</th>
+                <th>Destination</th>
+                <th>Risk Score</th>
+                <th>Category</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody">
+              <tr><td colspan="10" class="empty">Loading alerts...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== THREAT INTEL TAB ===================================== -->
+    <div class="tab-content" id="tab-threats">
+      <div class="two-col">
+        <div class="panel anim-in">
+          <div class="panel-header"><div class="panel-title">Risk Matrix</div></div>
+          <div class="panel-body">
+            <div id="riskMatrix"></div>
+          </div>
+        </div>
+        <div class="panel anim-in">
+          <div class="panel-header"><div class="panel-title">Server Vulnerability Surface</div></div>
+          <div class="panel-body">
+            <div id="vulnSurface"></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel anim-in">
+        <div class="panel-header"><div class="panel-title">Recent Critical Events</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Event</th><th>Source</th><th>Description</th><th>Risk</th></tr></thead>
+            <tbody id="criticalEventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== RULES TAB ============================================ -->
+    <div class="tab-content" id="tab-rules">
+      <div class="panel anim-in">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Detection Rules
+          </div>
+          <div style="font-size:0.75rem;color:var(--text3)" id="rulesCount">0 rules active</div>
+        </div>
+        <div class="panel-body" id="rulesBody">
+          <div class="empty">Loading rules...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== BLOCKED TAB ========================================== -->
+    <div class="tab-content" id="tab-blocked">
+      <div class="panel anim-in">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            Blocked IP Addresses
+          </div>
+        </div>
+        <div class="panel-body" id="blockedBody">
+          <div class="empty">No blocked IPs yet.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const state = {
+  alerts: [],
+  stats:  {},
+  live:   {},
+  attackers: [],
+  types: [],
+  rules: [],
+  blocked: [],
+  feed: [],
+};
+
+const BASE = ''; // same origin
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'alerts') refreshAlerts();
+    if (tab.dataset.tab === 'rules')  refreshRules();
+    if (tab.dataset.tab === 'blocked') refreshBlocked();
+    if (tab.dataset.tab === 'threats') refreshThreats();
+  });
+});
+
+// ── Clock ─────────────────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-US', {hour12:false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── API helpers ───────────────────────────────────────────────────────────
+async function api(path) {
+  try {
+    const r = await fetch(BASE + path);
+    return await r.json();
+  } catch(e) {
+    console.warn('API error:', path, e);
+    return null;
+  }
+}
+
+async function post(path) {
+  try {
+    const r = await fetch(BASE + path, { method:'POST' });
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+// ── Dashboard refresh loop ─────────────────────────────────────────────────
+async function dashboardLoop() {
+  const [stats, live, attackers, types] = await Promise.all([
+    api('/api/stats'),
+    api('/api/live'),
+    api('/api/attackers'),
+    api('/api/types'),
+  ]);
+
+  if (stats) {
+    state.stats = stats;
+    document.getElementById('statCritical').textContent = fmt(stats.critical);
+    document.getElementById('statHigh').textContent     = fmt(stats.high);
+    document.getElementById('statMedium').textContent   = fmt(stats.medium);
+    document.getElementById('statLow').textContent      = fmt(stats.low);
+    document.getElementById('alertsBadge').textContent  = fmt(stats.critical + stats.high);
+    updateThreatGauge(stats);
+  }
+
+  if (live) {
+    state.live = live;
+    document.getElementById('statPackets').textContent = fmtK(live.totalPackets);
+    document.getElementById('statConns').textContent   = fmt(live.activeConnections);
+    document.getElementById('ppsDisplay').textContent  = live.pps.toFixed(0) + ' pps';
+    updateProtoDist(live);
+  }
+
+  if (attackers) {
+    state.attackers = attackers;
+    renderTopAttackers(attackers);
+  }
+
+  if (types) {
+    state.types = types;
+    renderAttackTypes(types);
+  }
+
+  // Fetch latest alert for feed
+  const latest = await api('/api/alerts?limit=5&status=ACTIVE');
+  if (latest && latest.length) appendFeed(latest);
+}
+
+// ── Threat Gauge ──────────────────────────────────────────────────────────
+function updateThreatGauge(stats) {
+  const total = (stats.critical * 4 + stats.high * 3 + stats.medium * 2 + stats.low) / Math.max(1, stats.total);
+  const score = Math.min(100, Math.round(
+    (stats.critical * 40 + stats.high * 20 + stats.medium * 8 + stats.low * 2) / Math.max(1, stats.sessionAlerts)
+  ));
+
+  document.getElementById('threatScoreVal').textContent = score;
+
+  let label, color;
+  if (score >= 80)      { label = 'CRITICAL THREAT'; color = 'var(--red)'; }
+  else if (score >= 60) { label = 'HIGH THREAT';     color = 'var(--orange)'; }
+  else if (score >= 35) { label = 'MEDIUM THREAT';   color = 'var(--yellow)'; }
+  else                  { label = 'LOW THREAT';       color = 'var(--green)'; }
+
+  document.getElementById('threatLevelLabel').textContent = label;
+  document.getElementById('threatScoreVal').style.color = color;
+
+  // Arc: full = 251, empty = 0
+  const offset = 251 - (score / 100) * 251;
+  document.getElementById('gaugeFill').style.strokeDashoffset = offset;
+
+  // Needle: -90° (left) to +90° (right)
+  const angle = -90 + (score / 100) * 180;
+  document.getElementById('gaugeNeedle').style.transform = `rotate(${angle}deg)`;
+}
+
+// ── Protocol distribution ─────────────────────────────────────────────────
+function updateProtoDist(live) {
+  const total = live.totalPackets || 1;
+  const tcp   = live.tcpPackets;
+  const udp   = live.udpPackets;
+  const other = total - tcp - udp;
+
+  const bars = [
+    { label:'TCP',       val:tcp,   max:total, color:'var(--accent)' },
+    { label:'UDP',       val:udp,   max:total, color:'var(--purple)' },
+    { label:'Other',     val:other > 0 ? other : 0, max:total, color:'var(--text3)' },
+    { label:'Suspicious',val:live.suspiciousPackets, max:total, color:'var(--red)' },
+  ];
+
+  document.getElementById('protoDist').innerHTML = bars.map(b => `
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:0.75rem;color:var(--text2)">${b.label}</span>
+        <span style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:${b.color}">${fmtK(b.val)}</span>
+      </div>
+      <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${Math.min(100,(b.val/b.max*100)).toFixed(1)}%;background:${b.color};border-radius:3px;transition:width 0.5s"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Top Attackers ─────────────────────────────────────────────────────────
+function renderTopAttackers(data) {
+  if (!data || !data.length) { document.getElementById('topAttackers').innerHTML = '<div class="empty">No data yet</div>'; return; }
+  const max = data[0].count;
+  document.getElementById('topAttackers').innerHTML = data.map((a, i) => `
+    <div class="attacker-row">
+      <div class="attacker-rank">#${i+1}</div>
+      <span class="ip-chip attacker">${a.ip}</span>
+      <div class="attacker-bar"><div class="attacker-fill" style="width:${(a.count/max*100).toFixed(0)}%"></div></div>
+      <div class="attacker-count">${a.count}</div>
+    </div>
+  `).join('');
+}
+
+// ── Attack Types ──────────────────────────────────────────────────────────
+function renderAttackTypes(data) {
+  if (!data || !data.length) { document.getElementById('attackTypes').innerHTML = '<div class="empty">No data yet</div>'; return; }
+  const max = data[0].count;
+  const colors = ['var(--red)','var(--orange)','var(--yellow)','var(--accent)','var(--purple)'];
+  document.getElementById('attackTypes').innerHTML = data.map((t, i) => `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span style="font-size:0.75rem;color:var(--text2);font-family:'Share Tech Mono',monospace">${t.type}</span>
+        <span style="font-size:0.72rem;color:${colors[i%colors.length]}">${t.count}</span>
+      </div>
+      <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${(t.count/max*100).toFixed(0)}%;background:${colors[i%colors.length]};border-radius:3px;transition:width 0.5s;opacity:0.85"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Live Feed ─────────────────────────────────────────────────────────────
+let lastFeedId = 0;
+function appendFeed(alerts) {
+  const feed = document.getElementById('threatFeed');
+  let added = 0;
+  alerts.filter(a => a.id > lastFeedId).forEach(a => {
+    lastFeedId = Math.max(lastFeedId, a.id);
+    const cls = 'feed-' + a.severity.toLowerCase();
+    const div = document.createElement('div');
+    div.className = 'feed-entry';
+    div.innerHTML = `<span class="feed-time">${a.timestamp.split(' ')[1]}</span><span class="${cls}">[${a.severity}]</span> ${a.type} — <span class="ip-chip attacker">${a.sourceIp}</span> → ${a.destIp}:${a.destPort}`;
+    feed.insertBefore(div, feed.firstChild);
+    added++;
+  });
+  // Keep feed capped
+  while (feed.children.length > 80) feed.removeChild(feed.lastChild);
+}
+
+// ── Alerts Tab ────────────────────────────────────────────────────────────
+async function refreshAlerts() {
+  const sev    = document.getElementById('filterSeverity').value;
+  const status = document.getElementById('filterStatus').value;
+  const limit  = document.getElementById('filterLimit').value;
+  const data   = await api(`/api/alerts?limit=${limit}&severity=${sev}&status=${status}`);
+  if (!data) return;
+  state.alerts = data;
+
+  const tbody = document.getElementById('alertsTableBody');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="10" class="empty">No alerts match the filter</td></tr>'; return; }
+
+  tbody.innerHTML = data.map(a => {
+    const rf = riskFill(a.riskScore);
+    return `
+    <tr>
+      <td style="font-family:'Share Tech Mono',monospace;color:var(--text3);font-size:0.7rem">#${a.id}</td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--text2);white-space:nowrap">${a.timestamp.split(' ')[1]}</td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--accent)">${a.type}</td>
+      <td><span class="badge badge-${a.severity.toLowerCase()}">${a.severity}</span></td>
+      <td><span class="ip-chip attacker">${a.sourceIp}</span></td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:0.75rem">${a.destIp}:${a.destPort}</td>
+      <td>
+        <div class="risk-bar-wrap">
+          <div class="risk-bar"><div class="risk-fill" style="width:${a.riskScore}%;background:${rf}"></div></div>
+          <div class="risk-num" style="color:${rf}">${a.riskScore}</div>
+        </div>
+      </td>
+      <td style="font-size:0.75rem;color:var(--text2)">${a.attackCategory||'-'}</td>
+      <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+      <td>
+        <div style="display:flex;gap:4px">
+          ${a.status==='ACTIVE' ? `<button class="btn btn-primary btn-sm" onclick="ackAlert(${a.id})">ACK</button>` : ''}
+          ${a.status!=='RESOLVED' ? `<button class="btn btn-success btn-sm" onclick="resolveAlert(${a.id})">✓</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function ackAlert(id) {
+  await post(`/api/alerts/${id}/acknowledge`);
+  refreshAlerts();
+}
+async function resolveAlert(id) {
+  await post(`/api/alerts/${id}/resolve`);
+  refreshAlerts();
+}
+
+function riskFill(score) {
+  if (score >= 85) return 'var(--red)';
+  if (score >= 60) return 'var(--orange)';
+  if (score >= 35) return 'var(--yellow)';
+  return 'var(--green)';
+}
+
+// ── Rules Tab ─────────────────────────────────────────────────────────────
+async function refreshRules() {
+  const data = await api('/api/rules');
+  if (!data) return;
+  state.rules = data;
+  const enabled = data.filter(r => r.enabled).length;
+  document.getElementById('rulesCount').textContent = `${enabled}/${data.length} rules active`;
+  document.getElementById('rulesBody').innerHTML = data.map(r => `
+    <div class="rule-row">
+      <div class="rule-toggle ${r.enabled ? 'on' : ''}"></div>
+      <div class="rule-name">${r.name}</div>
+      <span class="badge badge-${r.severity.toLowerCase()}">${r.severity}</span>
+      <div class="rule-hits">${r.hitCount} hits</div>
+      <code style="font-size:0.65rem;color:var(--text3);font-family:'Share Tech Mono',monospace">${r.pattern}</code>
+    </div>
+  `).join('');
+}
+
+// ── Blocked IPs ───────────────────────────────────────────────────────────
+async function refreshBlocked() {
+  const data = await api('/api/blocked');
+  if (!data) return;
+  state.blocked = data;
+  document.getElementById('blockedBadge').textContent = data.length;
+  if (!data.length) {
+    document.getElementById('blockedBody').innerHTML = '<div class="empty">No blocked IPs yet. Auto-block triggers after 3 critical alerts from same IP.</div>';
+    return;
+  }
+  document.getElementById('blockedBody').innerHTML = data.map(b => `
+    <div class="blocked-row">
+      <span class="ip-chip attacker">${b.ip}</span>
+      ${b.auto ? '<span class="blocked-auto">AUTO</span>' : ''}
+      <span style="flex:1;font-size:0.8rem;color:var(--text2)">${b.reason||'Manual block'}</span>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--text3)">${b.blockedAt}</span>
+    </div>
+  `).join('');
+}
+
+// ── Threat Intel ──────────────────────────────────────────────────────────
+async function refreshThreats() {
+  const [alerts, types] = await Promise.all([
+    api('/api/alerts?limit=20&severity=CRITICAL&status=ACTIVE'),
+    api('/api/types'),
+  ]);
+
+  // Risk Matrix
+  const risks = [
+    { name:'SQL Injection',      prob:75, impact:90, color:'var(--red)' },
+    { name:'DDoS Flood',         prob:60, impact:85, color:'var(--red)' },
+    { name:'Brute Force',        prob:80, impact:60, color:'var(--orange)' },
+    { name:'Port Scan',          prob:90, impact:40, color:'var(--yellow)' },
+    { name:'XSS Attack',         prob:55, impact:65, color:'var(--orange)' },
+    { name:'Data Exfiltration',  prob:30, impact:95, color:'var(--red)' },
+    { name:'Ransomware C2',      prob:15, impact:99, color:'var(--red)' },
+    { name:'ARP Spoofing',       prob:25, impact:70, color:'var(--orange)' },
+  ];
+
+  document.getElementById('riskMatrix').innerHTML = risks.map(r => `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="width:110px;font-size:0.75rem;color:var(--text2)">${r.name}</div>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--text3);margin-bottom:2px">
+          <span>Probability ${r.prob}%</span><span>Impact ${r.impact}%</span>
+        </div>
+        <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;position:relative">
+          <div style="position:absolute;inset:0;width:${r.prob}%;background:${r.color};opacity:0.4;border-radius:4px"></div>
+          <div style="position:absolute;inset:0;width:${r.impact}%;background:${r.color};opacity:0.7;height:3px;top:50%;transform:translateY(-50%);border-radius:2px"></div>
+        </div>
+      </div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:${r.color};min-width:30px;text-align:right">${Math.round(r.prob*r.impact/100)}</div>
+    </div>
+  `).join('');
+
+  // Vulnerability surface
+  const vulns = [
+    { port:80,   svc:'HTTP',       status:'OPEN',  risk:'medium' },
+    { port:443,  svc:'HTTPS',      status:'OPEN',  risk:'low' },
+    { port:22,   svc:'SSH',        status:'OPEN',  risk:'high' },
+    { port:3306, svc:'MySQL',      status:'OPEN',  risk:'critical' },
+    { port:8080, svc:'HTTP-Alt',   status:'OPEN',  risk:'medium' },
+    { port:21,   svc:'FTP',        status:'CLOSED',risk:'low' },
+    { port:25,   svc:'SMTP',       status:'FILTERED',risk:'medium'},
+    { port:3389, svc:'RDP',        status:'OPEN',  risk:'critical' },
+  ];
+  document.getElementById('vulnSurface').innerHTML = vulns.map(v => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--accent);min-width:36px">${v.port}</span>
+      <span style="font-size:0.8rem;color:var(--text2);flex:1">${v.svc}</span>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:${v.status==='OPEN'?'var(--green)':v.status==='FILTERED'?'var(--yellow)':'var(--text3)'}">${v.status}</span>
+      <span class="badge badge-${v.risk}">${v.risk.toUpperCase()}</span>
+    </div>
+  `).join('');
+
+  // Critical events
+  if (alerts && alerts.length) {
+    document.getElementById('criticalEventsBody').innerHTML = alerts.map(a => `
+      <tr>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--text3);white-space:nowrap">${a.timestamp.split(' ')[1]}</td>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--red)">${a.type}</td>
+        <td><span class="ip-chip attacker">${a.sourceIp}</span></td>
+        <td style="font-size:0.78rem;color:var(--text2)">${a.description||'-'}</td>
+        <td>
+          <div class="risk-bar-wrap">
+            <div class="risk-bar"><div class="risk-fill" style="width:${a.riskScore}%;background:var(--red)"></div></div>
+            <div class="risk-num" style="color:var(--red)">${a.riskScore}</div>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } else {
+    document.getElementById('criticalEventsBody').innerHTML = '<tr><td colspan="5" class="empty">No critical events yet</td></tr>';
+  }
+}
+
+// ── Formatters ────────────────────────────────────────────────────────────
+function fmt(n)  { return (n||0).toLocaleString(); }
+function fmtK(n) { return n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : fmt(n); }
+
+// ── Kick off ──────────────────────────────────────────────────────────────
+dashboardLoop();
+setInterval(dashboardLoop, 3000);
+</script>
+</body>
+</html>
